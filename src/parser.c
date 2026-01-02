@@ -77,10 +77,12 @@ void parse_http_req(dynarr *resparr, dynarr *req)
     if (strncmp(rql.path, "/echo", 5) == 0)
     {
         int echo_strlen = strlen(rql.path + 6);
-        printf("rest is %s", rql.path + 6);
+        // printf("rest is %s", rql.path + 6);
         int len = snprintf(NULL, 0, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", echo_strlen, rql.path + 6);
-        res = malloc(len);
-        snprintf(res, len, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", echo_strlen, rql.path + 6);
+        res = malloc(len+1);
+        snprintf(res, len+1, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", echo_strlen, rql.path + 6);
+        printf("rest is %s",res);
+
     }
     else if (strncmp(rql.path, "/ ", 1) == 0 && strlen(rql.path)==1)
     {

@@ -1,12 +1,17 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <netinet/ip.h>
 #include <string.h>
+#include <strings.h>
 #include <errno.h>
 #include <unistd.h>
 #include "vector.h"
+#include "parser.h"
+
+#define BLOCK 4096
 
 int setup_server(int *server_fd, int *client_fd, int *client_addr_len, struct sockaddr_in *client_addr)
 {
@@ -63,7 +68,129 @@ int setup_server(int *server_fd, int *client_fd, int *client_addr_len, struct so
 int send_response(int fd, const dynarr *arr)
 {
 	int sb = send(fd, arr->ptr, arr->len, 0);
-	printf("no of bytes sent %d\r\n", sb);
+	// printf("no of bytes sent %d\r\n", sb);
+	// printf("%s", arr->ptr);
+}
+
+int append_crlf(const dynarr *arr)
+{
+	char *crlf = "\r\n";
+	return dyn_push(arr, crlf, strlen(crlf));
+}
+
+bool has_crlfcrlf(const char *buf, ssize_t len)
+{
+	if (len < 4)
+	{
+		return false;
+	}
+
+	for (size_t i = 0; i + 3 < len; i++)
+	{
+		if (buf[i] == '\r' &&
+			buf[i + 1] == '\n' &&
+			buf[i + 2] == '\r' &&
+			buf[i + 3] == '\n')
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+ssize_t find_header_end(const char *buf, size_t len)
+{
+
+	for (size_t i = 0; i + 3 < len; i++)
+	{
+		if (buf[i] == '\r' && buf[i + 1] == '\n' && buf[i + 2] == '\r' && buf[i + 3] == '\n')
+		{
+			return (ssize_t)(i + 4);
+		}
+	}
+
+	return -1;
+}
+
+size_t parse_content_length(const char *buf, size_t header_end)
+{
+	const char *p = buf;
+	const char *end = buf + header_end;
+
+	while (p < end)
+	{
+		if (strncasecmp(p, "Content-Length:", 15) == 0)
+		{
+			p += 15;
+			while (*p == ' ' || *p == '\t')
+				p++;
+			return (size_t)strtoul(p, NULL, 10);
+		}
+
+		const char *nl = memchr(p, '\n', end - p);
+		if (!nl)
+			break;
+		p = nl + 1;
+	}
+
+	return 0;
+}
+
+int read_req(dynarr *req, int server_fd)
+{
+
+	char buf[BLOCK];
+
+	while (1)
+	{
+		ssize_t bytes_read = recv(server_fd, buf, sizeof(buf), 0);
+
+		if (bytes_read == 0)
+		{
+			break;
+		}
+
+		if (bytes_read == -1)
+		{
+			break;
+		}
+
+		dyn_push(req, buf, bytes_read);
+		// printf("req is %s\n", req->ptr);
+
+		if (has_crlfcrlf(req->ptr, req->len))
+		{
+			break;
+		}
+	}
+
+	// printf("did we break");
+
+	ssize_t header_end = find_header_end(req->ptr, req->len);
+	if (header_end < 0)
+		return -1;
+
+	size_t body_len = parse_content_length(req->ptr, header_end);
+
+	while (req->len < (size_t)header_end + body_len)
+	{
+		ssize_t n = recv(server_fd, buf, sizeof(buf), 0);
+
+		if (n <= 0)
+			return -1;
+
+		if (dyn_push(req, buf, n) < 0)
+			return -1;
+	}
+
+	return 1;
+}
+
+void build_response(dynarr *resp, char *req)
+{
+
+	/// First read the Method
 }
 
 int main()
@@ -84,14 +211,20 @@ int main()
 		return 1;
 	}
 
-	dynarr arr;
-	dynarr_init(&arr, 1);
+	dynarr req;
+	dynarr resp;
 
-	char *inital_s = "HTTP/1.1 200 OK\r\n\r\n";
-	dyn_push(&arr, inital_s, strlen(inital_s));
-	send_response(client_fd, &arr);
+	dynarr_init(&resp, 1);
+	dynarr_init(&req, 1);
 
-	free_dynarr(&arr);
+	read_req(&req, client_fd);
+
+	parse_http_req(&resp, &req);
+
+	send_response(client_fd, &resp);
+
+	free_dynarr(&resp);
+	free_dynarr(&req);
 	close(server_fd);
 
 	return 0;

@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <netinet/in.h>
 #include <netinet/ip.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,14 +53,7 @@ int setup_server(int *server_fd, int *client_fd, int *client_addr_len,
   printf("Waiting for a client to connect...\n");
   *client_addr_len = sizeof(*client_addr);
 
-  *client_fd =
-      accept(*server_fd, (struct sockaddr *)client_addr, client_addr_len);
-
-  if (*client_fd == -1) {
-    return -1;
-  }
-
-  printf("Client connected\n");
+  return 0;
 }
 
 int send_response(int fd, const dynarr *arr) {
@@ -165,9 +159,24 @@ int read_req(dynarr *req, int server_fd) {
   return 1;
 }
 
-void build_response(dynarr *resp, char *req) {
+void *handle_client(void *arg) {
+  int client_fd = *(int *)arg;
+  free(arg); // allocated in main thread
 
-  /// First read the Method
+  dynarr req, resp;
+  dynarr_init(&req, 1);
+  dynarr_init(&resp, 1);
+
+  if (read_req(&req, client_fd) > 0) {
+    parse_http_req(&resp, &req);
+    send_response(client_fd, &resp);
+  }
+
+  free_dynarr(&req);
+  free_dynarr(&resp);
+  close(client_fd);
+
+  return NULL;
 }
 
 int main() {
@@ -188,21 +197,22 @@ int main() {
     return 1;
   }
 
-  dynarr req;
-  dynarr resp;
+  while (1) {
+    // socklen_t client_addr_len = sizeof(client_addr);
 
-  dynarr_init(&resp, 1);
-  dynarr_init(&req, 1);
+    int client_fd =
+        accept(server_fd, (struct sockaddr *)&client_addr, &client_addr_len);
 
-  read_req(&req, client_fd);
+    if (client_fd < 0)
+      continue;
 
-  parse_http_req(&resp, &req);
+    pthread_t tid;
 
-  send_response(client_fd, &resp);
+    int *pclient = malloc(sizeof(int));
+    *pclient = client_fd;
 
-  free_dynarr(&resp);
-  free_dynarr(&req);
-  close(server_fd);
-
+    pthread_create(&tid, NULL, handle_client, pclient);
+    pthread_detach(tid); // no need to join
+  }
   return 0;
 }

@@ -26,25 +26,23 @@ int parse_path(char **req, Request_Line *rq) {
     (*req)++;
   }
 
-  // printf("rest is %s\n", *req);
-
   char *end = *req;
 
   while (*end != ' ') {
     end++;
   }
 
-  size_t len = end - *req + 1;
+  size_t len = end - *req; // Removed the +1
 
-  char *tmp = malloc(len);
+  char *tmp = malloc(len + 1); // +1 for null terminator
 
   if (tmp == NULL) {
     return -1;
   }
 
-  strncpy(tmp, *req, len - 1);
-  tmp[len] = '\0';
-  // printf("path is %s\n", tmp);
+  strncpy(tmp, *req, len);
+  tmp[len] = '\0'; // Now this is correct
+
   rq->path = tmp;
 
   // Skip whitespace
@@ -63,6 +61,7 @@ int parse_path(char **req, Request_Line *rq) {
   }
 
   *req = end;
+  return 0; // Added return value
 }
 
 char *parse_user_agent(char *headers) {
@@ -128,9 +127,10 @@ void parse_http_req(dynarr *resparr, dynarr *req) {
   // printf("rest is%s\n", tmp);
 
   parse_path(&tmp, &rql);
-  printf("headers are %s\n", tmp);
+  // printf("headers are %s\n", tmp);
 
   char *res;
+  printf("path is %s and its length is %lu", rql.path, strlen(rql.path));
 
   if (strncmp(rql.path, "/echo", 5) == 0) {
     res = build_echo_response(&rql);
@@ -138,7 +138,7 @@ void parse_http_req(dynarr *resparr, dynarr *req) {
   } else if (strncmp(rql.path, "/user-agent", 11) == 0) {
     res = parse_user_agent(tmp);
 
-  } else if (strncmp(rql.path, "/ ", 1) == 0 && strlen(rql.path) == 1) {
+  } else if (strncmp(rql.path, "/", 1) == 0 && strlen(rql.path) == 1) {
 
     res = build_ok_response();
 

@@ -153,14 +153,16 @@ char *build_file_exist_res(char *files) {
 
   fread(contents, 1, file_size, file);
 
-  int resp_len = snprintf(NULL, 0,
-                          "HTTP/1.1 200 OK\r\nContent-Type: "
-                          "text/plain\r\nContent-Length: %ld\r\n\r\n%s",
-                          file_size, contents);
+  int resp_len =
+      snprintf(NULL, 0,
+               "HTTP/1.1 200 OK\r\nContent-Type: "
+               "application/octet-stream\r\nContent-Length: %ld\r\n\r\n%s",
+               file_size, contents);
   char *res = malloc(resp_len + 1);
 
   snprintf(res, resp_len + 1,
-           "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
+           "HTTP/1.1 200 OK\r\nContent-Type: "
+           "application/octet-stream\r\nContent-Length: "
            "%ld\r\n\r\n%s",
            file_size, contents);
 

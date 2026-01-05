@@ -14,6 +14,8 @@
 
 #define BLOCK 4096
 
+char *file_dir;
+
 int setup_server(int *server_fd, int *client_fd, int *client_addr_len,
                  struct sockaddr_in *client_addr) {
 
@@ -179,10 +181,18 @@ void *handle_client(void *arg) {
   return NULL;
 }
 
-int main() {
+int main(int argc, char *argv[]) {
   // Disable output buffering
   setbuf(stdout, NULL);
   setbuf(stderr, NULL);
+
+  file_dir = NULL;
+
+  for (int i = 0; i + 1 < argc; i++) {
+    if (strcmp(argv[i], "--directory") == 0) {
+      file_dir = argv[i + 1];
+    }
+  }
 
   // You can use print statements as follows for debugging, they'll be visible
   // when running tests.

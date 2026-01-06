@@ -153,6 +153,8 @@ char *build_file_exist_res(char *files) {
 
   fread(contents, 1, file_size, file);
 
+  fclose(file);
+
   int resp_len =
       snprintf(NULL, 0,
                "HTTP/1.1 200 OK\r\nContent-Type: "
@@ -196,10 +198,19 @@ char *build_post_resp(char *headers, char *body, char *files) {
   long content_len = read_content_length(headers);
   // printf("are we reaching here");
 
+  // printf("body is %s", body);
+
   char *file_path = build_file_path(files);
+
+  printf("file path  is %s", file_path);
 
   FILE *file = fopen(file_path, "w");
   long written = fwrite(body, 1, content_len, file);
+
+  fflush(file);
+  fclose(file);
+
+  printf("bytes writtern %ld", written);
 
   if (written != content_len) {
     return NULL;
